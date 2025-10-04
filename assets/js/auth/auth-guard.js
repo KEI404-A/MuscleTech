@@ -1,37 +1,40 @@
-import { auth } from "../../../config/firebase-init.js";
+import { auth } from '../../config/firebase-init.js';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { updateUserProfileUI } from '../core/ui-updater.js'; // <-- IMPORT THE NEW UI UPDATER
 
-// Hide content initially
-document.addEventListener('DOMContentLoaded', () => {
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) {
-        appContainer.style.opacity = '0';
-        appContainer.style.visibility = 'hidden';
-    }
-});
+// Function to resolve paths correctly from any depth
+function resolvePath(path) {
+    const currentPath = window.location.pathname;
+    const depth = currentPath.split('/').length - 3; // Adjust based on base structure
+    return '../'.repeat(depth) + path;
+}
 
-auth.onAuthStateChanged(function(user) {
-    console.log('Auth state changed. User:', user);
-    const appContainer = document.getElementById('app-container');
+onAuthStateChanged(auth, (user) => {
+    const path = window.location.pathname;
     
-    if (!user) {
-        const currentPath = window.location.pathname;
-        console.log('Current path:', currentPath);
-        if (currentPath !== '/pages/auth/login.html' && currentPath !== '/pages/auth/register.html') {
-            console.log('Redirecting to login...');
-            window.location.href = '/pages/auth/login.html';
-        } else {
-            // Show content on login/register pages
-            if (appContainer) {
-                appContainer.style.opacity = '1';
-                appContainer.style.visibility = 'visible';
-            }
+    const loginPage = resolvePath('auth/login.html');
+    const indexPage = resolvePath('index.html');
+
+    const isAuthPage = path.endsWith('login.html') || path.endsWith('register.html');
+    const isProtectedPage = !isAuthPage;
+
+    // Always update the UI with the current user state
+    updateUserProfileUI(user);
+
+    // Dispatch the event for other scripts that might need it
+    document.dispatchEvent(new CustomEvent('user-state-changed', { detail: { user } }));
+
+    if (user) {
+        // User is logged in
+        if (isAuthPage) {
+            // If user is on login/register page, redirect to home
+            window.location.href = indexPage;
         }
     } else {
-        console.log('User logged in, showing content');
-        // Show content for authenticated users
-        if (appContainer) {
-            appContainer.style.opacity = '1';
-            appContainer.style.visibility = 'visible';
+        // User is not logged in
+        if (isProtectedPage) {
+            // If user is on a protected page, redirect to login
+            window.location.href = loginPage;
         }
     }
 });

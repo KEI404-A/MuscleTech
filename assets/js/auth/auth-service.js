@@ -9,7 +9,8 @@ import {
     signOut, 
     onAuthStateChanged,
     setPersistence,
-    browserSessionPersistence
+    browserSessionPersistence,
+    browserPopupRedirectResolver
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { app, auth } from "../../../config/firebase-init.js";
@@ -91,7 +92,7 @@ export class AuthService {
                 console.log('Redirect login successful:', result.user);
                 showNotification('✅ Login Google berhasil!', 'success');
                 setTimeout(() => {
-                    window.location.href = '../../index.html';
+                    window.location.href = '../index.html';
                 }, 1000);
             }
         } catch (error) {
@@ -165,7 +166,7 @@ export class AuthService {
         }
 
         showNotification("✅ Login berhasil! Selamat datang 👋", "success");
-        setTimeout(() => window.location.href = "../../index.html", 1000);
+        setTimeout(() => window.location.href = "../index.html", 1000);
     
         return user;
       } catch (error) {
@@ -184,27 +185,7 @@ export class AuthService {
     
     async loginWithGoogle() {
         try {
-            await setPersistence(this.auth, browserSessionPersistence);
-            
-            let result;
-            try {
-                // Try popup first
-                result = await signInWithPopup(this.auth, this.provider);
-            } catch (popupError) {
-                console.log('Popup blocked or failed, trying redirect...', popupError);
-                
-                // If popup fails, use redirect
-                if (popupError.code === 'auth/popup-blocked' || 
-                    popupError.code === 'auth/popup-closed-by-user' ||
-                    popupError.code === 'auth/internal-error') {
-                    
-                    showNotification('Popup diblokir, menggunakan redirect...', 'info');
-                    await signInWithRedirect(this.auth, this.provider);
-                    return; // Exit here, redirect will handle the rest
-                }
-                throw popupError; // Re-throw if it's a different error
-            }
-            
+            const result = await signInWithPopup(this.auth, this.provider, browserPopupRedirectResolver);
             const user = result.user;
 
             // Check if user exists in Firestore
@@ -264,9 +245,17 @@ export class AuthService {
                 role: this.isAdminEmail(user.email) ? 'admin' : userRole
             };
             this.isAuthenticated = true;
+            
+            showNotification('✅ Login Google berhasil!', 'success');
+            setTimeout(() => {
+                window.location.href = '../index.html';
+            }, 1000);
+
             return { user: this.currentUser };
         } catch (error) {
             console.error("Google login error:", error);
+            const errorMessage = error.message;
+            alert(`Error: ${errorMessage}`);
             throw new Error(this.getFriendlyErrorMessage(error));
         }
     }
